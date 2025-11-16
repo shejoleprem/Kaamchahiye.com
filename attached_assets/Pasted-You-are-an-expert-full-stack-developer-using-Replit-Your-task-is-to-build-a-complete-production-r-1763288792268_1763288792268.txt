@@ -1,0 +1,90 @@
+You are an expert full-stack developer using Replit. 
+Your task is to build a complete production-ready frontend application for **KaamChahiye.com** using **React + Vite + TailwindCSS + Axios + React Router** and integrate it with the backend REST APIs listed below.
+
+### Project Requirements
+1. Use Vite + React + TailwindCSS for fast and clean UI.
+2. Use axios with a centralized axiosClient.js file and interceptors for authorization headers & error handling.
+3. Include authentication using token-based login stored securely in localStorage.
+4. Build a very simple, easy-to-use UI for low-literacy users — large buttons, icons, minimal text, and intuitive navigation.
+5. Role-based UI: **Labour** and **Hirer** should see different dashboards and options.
+6. Create reusable components (Button, Input, Card, Modal, Loading Spinner, JobCard).
+7. Add toast notifications for success & errors.
+8. Use .env for API base URL.
+9. Make code clean, modular and scalable.
+
+### Required Pages
+1. Welcome/Role Selection Page: "I Need Work" / "I Need Workers"
+2. Login & Signup (with role selection stored in DB)
+3. Labour Dashboard:
+   - View all jobs (filter by location/date/category)
+   - Job details page
+   - Apply to job
+   - My Applications page
+   - Labour profile (create/update)
+4. Hirer Dashboard:
+   - Post job
+   - Manage job listings
+   - View applicants
+   - Hire/Reject applicants
+   - Auto-close job when required count reached
+   - Hirer profile (create/update)
+5. Logout page/option
+
+### API Integration (Backend already exists)
+
+USER APIs
+- POST /users/ → register
+- GET /users/{user_id} → view profile
+- PATCH /users/{user_id} → update profile
+- DELETE /users/{user_id}
+
+LABOUR APIs
+- POST /labour/ → create profile
+- GET /labour/{labour_id}
+- PUT /labour/{labour_id}
+- GET /labour/
+
+HIRER APIs
+- POST /hirer/profile
+- GET /hirer/profile/{hirer_id}
+- PATCH /hirer/profile/{hirer_id}
+- GET /hirer/profile/
+
+JOB APIs
+- GET /jobs/
+- GET /jobs/{job_id}
+- POST /jobs/create
+- GET /jobs/hirer/{hirer_id}
+- PATCH /jobs/update/{job_id}
+- PATCH /jobs/close/{job_id}
+- DELETE /jobs/delete/{job_id}
+
+JOB APPLICATION APIs
+- POST /jobs/apply
+- GET /jobs/applications/labour/{labour_id}
+- GET /jobs/applications/hirer/{job_id}
+- PATCH /jobs/application/status/{application_id}
+- GET /jobs/hired/{job_id}
+
+### UI Style Guidelines
+- TailwindCSS
+- Large buttons + icons (heroicons/lucide)
+- Simple language labels (EN/Hinglish)
+- Easy navigation bottom bar for mobile
+
+### Deliverables
+1. Setup full project with Vite + Tailwind
+2. Create folder structure:
+   src/
+     api/
+     components/
+     pages/
+     context/
+     hooks/
+     utils/
+   App.jsx with routes
+3. Implement full API-based flows
+4. Test all API calls & states
+5. Provide documentation and next improvements list
+
+Start by creating project + folder structure, then build pages step-by-step.
