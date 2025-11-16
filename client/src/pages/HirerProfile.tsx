@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building, MapPin, User as UserIcon, LogOut, Edit } from 'lucide-react';
+import { Building, MapPin, User as UserIcon, LogOut, Edit, Loader2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useLocation } from 'wouter';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import BottomNav from '@/components/BottomNav';
 
 export default function HirerProfile() {
@@ -15,6 +16,8 @@ export default function HirerProfile() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   
   // TODO: Remove mock data
   const [profile, setProfile] = useState({
@@ -25,13 +28,18 @@ export default function HirerProfile() {
     contactPerson: 'Rajesh Sharma',
   });
 
-  const handleSave = () => {
-    // TODO: Replace with actual API call
+  const handleSave = async () => {
+    setIsSaving(true);
+    
+    // TODO: Replace with actual API call - simulate network delay
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
     console.log('Save profile:', profile);
     toast({
-      title: 'Profile Updated',
+      title: 'Profile Updated! ✓',
       description: 'Your profile has been saved successfully.',
     });
+    setIsSaving(false);
     setIsEditing(false);
   };
 
@@ -39,7 +47,7 @@ export default function HirerProfile() {
     logout();
     toast({
       title: 'Logged Out',
-      description: 'You have been logged out successfully.',
+      description: 'See you soon!',
     });
     setLocation('/');
   };
@@ -128,8 +136,16 @@ export default function HirerProfile() {
                   onClick={handleSave}
                   className="flex-1"
                   size="lg"
+                  disabled={isSaving}
                 >
-                  Save Changes
+                  {isSaving ? (
+                    <>
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    'Save Changes'
+                  )}
                 </Button>
                 <Button
                   data-testid="button-cancel"
@@ -137,6 +153,7 @@ export default function HirerProfile() {
                   variant="outline"
                   className="flex-1"
                   size="lg"
+                  disabled={isSaving}
                 >
                   Cancel
                 </Button>
@@ -157,7 +174,7 @@ export default function HirerProfile() {
               <div className="pt-4 border-t border-border">
                 <Button
                   data-testid="button-logout"
-                  onClick={handleLogout}
+                  onClick={() => setShowLogoutConfirm(true)}
                   variant="destructive"
                   className="w-full"
                   size="lg"
@@ -170,6 +187,16 @@ export default function HirerProfile() {
           )}
         </Card>
       </main>
+
+      <ConfirmDialog
+        open={showLogoutConfirm}
+        onOpenChange={setShowLogoutConfirm}
+        title="Logout?"
+        description="Are you sure you want to logout? You'll need to login again to access your account."
+        confirmText="Yes, Logout"
+        variant="destructive"
+        onConfirm={handleLogout}
+      />
 
       <BottomNav />
     </div>

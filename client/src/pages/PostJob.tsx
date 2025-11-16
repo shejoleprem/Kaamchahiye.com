@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -13,6 +13,7 @@ import BottomNav from '@/components/BottomNav';
 export default function PostJob() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -23,20 +24,61 @@ export default function PostJob() {
     startDate: '',
     duration: '',
   });
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const validateForm = () => {
+    const newErrors: Record<string, string> = {};
+    
+    if (!formData.title.trim()) newErrors.title = 'Job title is required';
+    if (!formData.description.trim()) newErrors.description = 'Description is required';
+    if (!formData.category) newErrors.category = 'Category is required';
+    if (!formData.location.trim()) newErrors.location = 'Location is required';
+    if (!formData.wage.trim()) newErrors.wage = 'Wage is required';
+    if (!formData.workersNeeded || parseInt(formData.workersNeeded) < 1) {
+      newErrors.workersNeeded = 'Must need at least 1 worker';
+    }
+    if (!formData.startDate.trim()) newErrors.startDate = 'Start date is required';
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: Replace with actual API call
+    
+    if (!validateForm()) {
+      toast({
+        title: 'Please fix the errors',
+        description: 'Some fields need your attention.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    
+    // TODO: Replace with actual API call - simulate network delay
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    
     console.log('Post job:', formData);
     toast({
-      title: 'Job Posted Successfully',
+      title: 'Job Posted Successfully! ✓',
       description: 'Workers can now apply to your job.',
     });
+    setIsSubmitting(false);
     setLocation('/hirer/dashboard');
   };
 
   const updateField = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    // Clear error when user starts typing
+    if (errors[field]) {
+      setErrors((prev) => {
+        const newErrors = { ...prev };
+        delete newErrors[field];
+        return newErrors;
+      });
+    }
   };
 
   return (
@@ -69,8 +111,9 @@ export default function PostJob() {
                 value={formData.title}
                 onChange={(e) => updateField('title', e.target.value)}
                 required
-                className="h-12 text-base"
+                className={`h-12 text-base ${errors.title ? 'border-destructive' : ''}`}
               />
+              {errors.title && <p className="text-sm text-destructive">{errors.title}</p>}
             </div>
 
             <div className="space-y-2">
@@ -192,8 +235,16 @@ export default function PostJob() {
               type="submit"
               size="lg"
               className="w-full text-lg"
+              disabled={isSubmitting}
             >
-              Post Job
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                  Posting Job...
+                </>
+              ) : (
+                'Post Job'
+              )}
             </Button>
           </form>
         </Card>

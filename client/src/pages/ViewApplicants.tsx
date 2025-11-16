@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useLocation } from 'wouter';
 import ApplicationCard from '@/components/ApplicationCard';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import BottomNav from '@/components/BottomNav';
 
 // TODO: Remove mock data
@@ -66,33 +67,35 @@ export default function ViewApplicants() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [applicants, setApplicants] = useState(mockApplicants);
+  const [actionApplicant, setActionApplicant] = useState<{ id: string; action: 'accept' | 'reject' } | null>(null);
 
   const handleAccept = (applicantId: string) => {
-    // TODO: Replace with actual API call
-    console.log('Accept applicant:', applicantId);
-    setApplicants((prev) =>
-      prev.map((app) =>
-        app.id === applicantId ? { ...app, status: 'accepted' as ApplicantStatus } : app
-      )
-    );
-    toast({
-      title: 'Applicant Hired',
-      description: 'The worker has been notified.',
-    });
+    setActionApplicant({ id: applicantId, action: 'accept' });
   };
 
   const handleReject = (applicantId: string) => {
+    setActionApplicant({ id: applicantId, action: 'reject' });
+  };
+
+  const confirmAction = () => {
+    if (!actionApplicant) return;
+
     // TODO: Replace with actual API call
-    console.log('Reject applicant:', applicantId);
+    console.log(`${actionApplicant.action} applicant:`, actionApplicant.id);
+    
+    const newStatus = actionApplicant.action === 'accept' ? 'accepted' : 'rejected';
     setApplicants((prev) =>
       prev.map((app) =>
-        app.id === applicantId ? { ...app, status: 'rejected' as ApplicantStatus } : app
+        app.id === actionApplicant.id ? { ...app, status: newStatus as ApplicantStatus } : app
       )
     );
+
     toast({
-      title: 'Applicant Rejected',
-      description: 'The applicant has been notified.',
+      title: actionApplicant.action === 'accept' ? 'Worker Hired! ✓' : 'Applicant Rejected',
+      description: `The worker has been notified.`,
     });
+
+    setActionApplicant(null);
   };
 
   const spotsLeft = mockJobDetails.workersNeeded - mockJobDetails.workersHired;
@@ -146,6 +149,20 @@ export default function ViewApplicants() {
           </Card>
         )}
       </main>
+
+      <ConfirmDialog
+        open={!!actionApplicant}
+        onOpenChange={(open) => !open && setActionApplicant(null)}
+        title={actionApplicant?.action === 'accept' ? 'Hire this worker?' : 'Reject this applicant?'}
+        description={
+          actionApplicant?.action === 'accept'
+            ? 'Are you sure you want to hire this worker? They will be notified immediately and added to your team.'
+            : 'Are you sure you want to reject this applicant? They will be notified of your decision.'
+        }
+        confirmText={actionApplicant?.action === 'accept' ? 'Yes, Hire' : 'Yes, Reject'}
+        variant={actionApplicant?.action === 'reject' ? 'destructive' : 'default'}
+        onConfirm={confirmAction}
+      />
 
       <BottomNav />
     </div>
