@@ -1,45 +1,28 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
+import { useAuth } from '@/contexts/AuthContext';
+import { getLabourApplications } from '@/lib/api';
 import BottomNav from '@/components/BottomNav';
 import { useLocation } from 'wouter';
-
-// TODO: Remove mock data
-const mockApplications = [
-  {
-    id: '1',
-    jobTitle: 'Construction Worker Needed',
-    location: 'Mumbai, Andheri',
-    wage: '500/day',
-    status: 'pending' as const,
-    appliedDate: '2 days ago',
-  },
-  {
-    id: '2',
-    jobTitle: 'House Cleaning Required',
-    location: 'Mumbai, Bandra',
-    wage: '400/day',
-    status: 'accepted' as const,
-    appliedDate: '1 week ago',
-  },
-  {
-    id: '3',
-    jobTitle: 'Delivery Partner',
-    location: 'Mumbai, Powai',
-    wage: '600/day',
-    status: 'rejected' as const,
-    appliedDate: '3 days ago',
-  },
-];
+import { formatDistanceToNow } from 'date-fns';
 
 export default function LabourApplications() {
   const [, setLocation] = useLocation();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('all');
 
-  const filteredApplications = mockApplications.filter((app) => {
+  const { data: applications = [], isLoading } = useQuery({
+    queryKey: ['/api/jobs/applications', 'labour', user?.profileId],
+    queryFn: () => getLabourApplications(user?.profileId || ''),
+    enabled: !!user?.profileId,
+  });
+
+  const filteredApplications = applications.filter((app) => {
     if (activeTab === 'all') return true;
     return app.status === activeTab;
   });
@@ -84,38 +67,50 @@ export default function LabourApplications() {
       </header>
 
       <main className="max-w-4xl mx-auto p-4">
-        <div className="space-y-4">
-          {filteredApplications.map((app) => (
-            <Card
-              key={app.id}
-              data-testid={`card-application-${app.id}`}
-              className="p-6 hover-elevate cursor-pointer"
-              onClick={() => console.log('View application:', app.id)}
-            >
-              <div className="flex flex-col gap-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1">
-                    <h3 className="text-lg font-bold text-foreground mb-1">{app.jobTitle}</h3>
-                    <p className="text-sm text-muted-foreground">{app.location}</p>
+        {isLoading ? (
+          <div className="text-center py-12">
+            <p className="text-muted-foreground">Loading applications...</p>
+          </div>
+        ) : (
+          <>
+            <div className="space-y-4">
+              {filteredApplications.map((app) => (
+                <Card
+                  key={app.id}
+                  data-testid={`card-application-${app.id}`}
+                  className="p-6 hover-elevate cursor-pointer"
+                  onClick={() => console.log('View application:', app.id)}
+                >
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1">
+                        <h3 className="text-lg font-bold text-foreground mb-1">
+                          {app.job?.title || 'Job Title'}
+                        </h3>
+                        <p className="text-sm text-muted-foreground">{app.job?.location || 'Location'}</p>
+                      </div>
+                      <Badge variant={statusColors[app.status as keyof typeof statusColors]} className="text-xs">
+                        {statusLabels[app.status as keyof typeof statusLabels] || app.status}
+                      </Badge>
+                    </div>
+
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-primary font-semibold">{app.job?.wage || 'N/A'}</span>
+                      <span className="text-muted-foreground">
+                        Applied {formatDistanceToNow(new Date(app.appliedAt), { addSuffix: true })}
+                      </span>
+                    </div>
                   </div>
-                  <Badge variant={statusColors[app.status]} className="text-xs">
-                    {statusLabels[app.status]}
-                  </Badge>
-                </div>
+                </Card>
+              ))}
+            </div>
 
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-primary font-semibold">{app.wage}</span>
-                  <span className="text-muted-foreground">Applied {app.appliedDate}</span>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-
-        {filteredApplications.length === 0 && (
-          <Card className="p-12 text-center">
-            <p className="text-muted-foreground text-lg">No applications found</p>
-          </Card>
+            {filteredApplications.length === 0 && (
+              <Card className="p-12 text-center">
+                <p className="text-muted-foreground text-lg">No applications found</p>
+              </Card>
+            )}
+          </>
         )}
       </main>
 

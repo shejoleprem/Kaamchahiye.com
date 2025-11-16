@@ -4,9 +4,10 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Phone, Lock, ArrowLeft } from 'lucide-react';
+import { Phone, Lock, ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import * as api from '@/lib/api';
 
 export default function Login() {
   const [, setLocation] = useLocation();
@@ -16,33 +17,58 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [isLogin, setIsLogin] = useState(true);
   const [name, setName] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const urlParams = new URLSearchParams(window.location.search);
   const role = (urlParams.get('role') || 'labour') as 'labour' | 'hirer';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSubmitting(true);
     
-    // TODO: Replace with actual API call
-    const mockUser = {
-      id: '1',
-      name: name || 'Demo User',
-      phone,
-      role,
-      profileId: '1',
-    };
-    const mockToken = 'mock-jwt-token';
-    
-    login(mockUser, mockToken);
-    toast({
-      title: isLogin ? 'Login Successful' : 'Account Created',
-      description: `Welcome ${mockUser.name}!`,
-    });
-    
-    if (role === 'labour') {
-      setLocation('/labour/dashboard');
-    } else {
-      setLocation('/hirer/dashboard');
+    try {
+      if (isLogin) {
+        const response = await api.login(phone, password);
+        login(response.user as any, response.token);
+        toast({
+          title: 'Login Successful! ✓',
+          description: `Welcome back ${response.user.name}!`,
+        });
+        
+        if (response.user.role === 'labour') {
+          setLocation('/labour/dashboard');
+        } else {
+          setLocation('/hirer/dashboard');
+        }
+      } else {
+        const response = await api.register({
+          name,
+          phone,
+          password,
+          role,
+        });
+        
+        login(response.user as any, response.token);
+        
+        toast({
+          title: 'Account Created! ✓',
+          description: `Welcome ${response.user.name}!`,
+        });
+        
+        if (response.user.role === 'labour') {
+          setLocation('/labour/dashboard');
+        } else {
+          setLocation('/hirer/dashboard');
+        }
+      }
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error instanceof Error ? error.message : 'Something went wrong',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -130,8 +156,16 @@ export default function Login() {
               type="submit"
               size="lg"
               className="w-full text-lg"
+              disabled={isSubmitting}
             >
-              {isLogin ? 'Login' : 'Create Account'}
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                  {isLogin ? 'Logging in...' : 'Creating account...'}
+                </>
+              ) : (
+                isLogin ? 'Login' : 'Create Account'
+              )}
             </Button>
           </form>
 

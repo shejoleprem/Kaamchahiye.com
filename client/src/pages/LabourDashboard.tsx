@@ -1,10 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { getAllJobs, applyToJob } from '@/lib/api';
+import { queryClient } from '@/lib/queryClient';
+import type { Job } from '@shared/schema';
 import JobCard from '@/components/JobCard';
 import JobDetailsModal from '@/components/JobDetailsModal';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -15,61 +19,12 @@ import cleaningImg from '@assets/generated_images/Cleaning_category_image_86991f
 import deliveryImg from '@assets/generated_images/Delivery_category_image_e7576469.png';
 import agricultureImg from '@assets/generated_images/Agriculture_category_image_0d351b86.png';
 
-// TODO: Remove mock data
-const mockJobs = [
-  {
-    id: '1',
-    title: 'Construction Worker Needed',
-    category: 'Construction',
-    location: 'Mumbai, Andheri',
-    wage: '500/day',
-    workersNeeded: 5,
-    workersHired: 3,
-    startDate: 'Tomorrow',
-    duration: '2 weeks',
-    description: 'We are looking for experienced construction workers for a residential building project. Must have basic tools and 2+ years of experience. Safety equipment will be provided.',
-    image: constructionImg,
-  },
-  {
-    id: '2',
-    title: 'House Cleaning Required',
-    category: 'Cleaning',
-    location: 'Mumbai, Bandra',
-    wage: '400/day',
-    workersNeeded: 2,
-    workersHired: 0,
-    startDate: 'Today',
-    duration: '1 day',
-    description: 'Need 2 workers for deep cleaning of a 3BHK apartment. All cleaning supplies will be provided. Work starts at 9 AM.',
-    image: cleaningImg,
-  },
-  {
-    id: '3',
-    title: 'Delivery Partner',
-    category: 'Delivery',
-    location: 'Mumbai, Powai',
-    wage: '600/day',
-    workersNeeded: 10,
-    workersHired: 8,
-    startDate: '15 Jan',
-    duration: 'Permanent',
-    description: 'Looking for delivery partners with their own vehicle (bike/scooter). Flexible hours, good incentives. Fuel reimbursement provided.',
-    image: deliveryImg,
-  },
-  {
-    id: '4',
-    title: 'Farm Helper',
-    category: 'Agriculture',
-    location: 'Pune, Kharadi',
-    wage: '450/day',
-    workersNeeded: 3,
-    workersHired: 1,
-    startDate: '20 Jan',
-    duration: '1 month',
-    description: 'Need helpers for farm work including planting, watering, and harvesting. Food and accommodation provided on site.',
-    image: agricultureImg,
-  },
-];
+const categoryImages: Record<string, string> = {
+  Construction: constructionImg,
+  Cleaning: cleaningImg,
+  Delivery: deliveryImg,
+  Agriculture: agricultureImg,
+};
 
 export default function LabourDashboard() {
   const { toast } = useToast();
@@ -77,32 +32,45 @@ export default function LabourDashboard() {
   const [showFilters, setShowFilters] = useState(false);
   const [category, setCategory] = useState('all');
   const [location, setLocation] = useState('all');
-  const [isLoading, setIsLoading] = useState(true);
-  const [selectedJob, setSelectedJob] = useState<typeof mockJobs[0] | null>(null);
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [jobToApply, setJobToApply] = useState<string | null>(null);
 
-  // TODO: Remove mock loading simulation
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 800);
-    return () => clearTimeout(timer);
-  }, []);
+  const { data: jobs = [], isLoading } = useQuery({
+    queryKey: ['/api/jobs'],
+    queryFn: () => getAllJobs(),
+  });
+
+  const applyMutation = useMutation({
+    mutationFn: (jobId: string) => applyToJob(jobId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/jobs/applications'] });
+      toast({
+        title: 'Application Submitted! ✓',
+        description: 'The hirer will review your application soon.',
+      });
+      setJobToApply(null);
+      setSelectedJob(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: 'Error',
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
 
   const handleApply = (jobId: string) => {
     setJobToApply(jobId);
   };
 
   const confirmApply = () => {
-    // TODO: Replace with actual API call
-    console.log('Apply to job:', jobToApply);
-    toast({
-      title: 'Application Submitted! ✓',
-      description: 'The hirer will review your application soon.',
-    });
-    setJobToApply(null);
-    setSelectedJob(null);
+    if (jobToApply) {
+      applyMutation.mutate(jobToApply);
+    }
   };
 
-  const filteredJobs = mockJobs.filter((job) => {
+  const filteredJobs = jobs.filter((job) => {
     const matchesSearch = job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       job.category.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = category === 'all' || job.category === category;
@@ -190,7 +158,14 @@ export default function LabourDashboard() {
               {filteredJobs.map((job) => (
                 <JobCard
                   key={job.id}
-                  {...job}
+                  id={job.id}
+                  title={job.title}
+                  category={job.category}
+                  location={job.location}
+                  wage={job.wage}
+                  workersNeeded={job.workersNeeded}
+                  workersHired={job.workersHired}
+                  startDate={job.startDate}
                   onApply={() => handleApply(job.id)}
                   onViewDetails={() => setSelectedJob(job)}
                 />
@@ -211,7 +186,12 @@ export default function LabourDashboard() {
         <JobDetailsModal
           open={!!selectedJob}
           onOpenChange={(open) => !open && setSelectedJob(null)}
-          job={selectedJob}
+          job={{
+            ...selectedJob,
+            duration: selectedJob.duration || undefined,
+            description: selectedJob.description || undefined,
+            image: categoryImages[selectedJob.category],
+          }}
           onApply={() => handleApply(selectedJob.id)}
         />
       )}

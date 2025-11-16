@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { User as UserIcon, MapPin, Briefcase, LogOut, Edit, Loader2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useLocation } from 'wouter';
+import { updateLabourProfile } from '@/lib/api';
+import { queryClient } from '@/lib/queryClient';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import BottomNav from '@/components/BottomNav';
 
@@ -17,32 +20,52 @@ export default function LabourProfile() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [isEditing, setIsEditing] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   
-  // TODO: Remove mock data
   const [profile, setProfile] = useState({
-    name: user?.name || 'Demo User',
-    phone: user?.phone || '+91 98765 43210',
-    location: 'Mumbai, Andheri',
-    skills: ['Construction', 'Painting', 'Electrical'],
-    experience: '5 years',
-    availability: 'Available',
+    name: user?.name || '',
+    phone: user?.phone || '',
+    location: '',
+    skills: [] as string[],
+    experience: '',
+    availability: '',
   });
 
-  const handleSave = async () => {
-    setIsSaving(true);
-    
-    // TODO: Replace with actual API call - simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    console.log('Save profile:', profile);
-    toast({
-      title: 'Profile Updated! ✓',
-      description: 'Your profile has been saved successfully.',
+  const updateProfileMutation = useMutation({
+    mutationFn: (data: any) => updateLabourProfile(user?.profileId || '', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/labour'] });
+      toast({
+        title: 'Profile Updated! ✓',
+        description: 'Your profile has been saved successfully.',
+      });
+      setIsEditing(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: 'Error',
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handleSave = () => {
+    if (!user?.profileId) {
+      toast({
+        title: 'Error',
+        description: 'User profile not found',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    updateProfileMutation.mutate({
+      location: profile.location,
+      skills: profile.skills,
+      experience: profile.experience,
+      availability: profile.availability,
     });
-    setIsSaving(false);
-    setIsEditing(false);
   };
 
   const handleLogout = () => {
@@ -138,9 +161,9 @@ export default function LabourProfile() {
                   onClick={handleSave}
                   className="flex-1"
                   size="lg"
-                  disabled={isSaving}
+                  disabled={updateProfileMutation.isPending}
                 >
-                  {isSaving ? (
+                  {updateProfileMutation.isPending ? (
                     <>
                       <Loader2 className="w-5 h-5 mr-2 animate-spin" />
                       Saving...
@@ -155,7 +178,7 @@ export default function LabourProfile() {
                   variant="outline"
                   className="flex-1"
                   size="lg"
-                  disabled={isSaving}
+                  disabled={updateProfileMutation.isPending}
                 >
                   Cancel
                 </Button>

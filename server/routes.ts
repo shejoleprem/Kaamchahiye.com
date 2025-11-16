@@ -56,8 +56,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = await storage.createUser(data);
       const token = generateToken(user.id);
       
+      // Auto-create profile
+      let profileId;
+      if (user.role === 'labour') {
+        const profile = await storage.createLabourProfile({
+          userId: user.id,
+          skills: [],
+          location: '',
+        });
+        profileId = profile.id;
+      } else {
+        const profile = await storage.createHirerProfile({
+          userId: user.id,
+          location: '',
+        });
+        profileId = profile.id;
+      }
+      
       const { password, ...userWithoutPassword } = user;
-      res.json({ user: userWithoutPassword, token });
+      res.json({ 
+        user: { ...userWithoutPassword, profileId }, 
+        token 
+      });
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: 'Validation error', details: error.errors });
@@ -79,14 +99,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const token = generateToken(user.id);
       const { password: _, ...userWithoutPassword } = user;
       
-      // Get profile ID if exists
+      // Get profile ID if exists, create if not
       let profileId;
       if (user.role === 'labour') {
-        const profile = await storage.getLabourProfileByUserId(user.id);
-        profileId = profile?.id;
+        let profile = await storage.getLabourProfileByUserId(user.id);
+        if (!profile) {
+          profile = await storage.createLabourProfile({
+            userId: user.id,
+            skills: [],
+            location: '',
+          });
+        }
+        profileId = profile.id;
       } else {
-        const profile = await storage.getHirerProfileByUserId(user.id);
-        profileId = profile?.id;
+        let profile = await storage.getHirerProfileByUserId(user.id);
+        if (!profile) {
+          profile = await storage.createHirerProfile({
+            userId: user.id,
+            location: '',
+          });
+        }
+        profileId = profile.id;
       }
       
       res.json({ 
@@ -119,13 +152,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/labour', authMiddleware, async (req: Request, res: Response) => {
     try {
       const userId = (req as any).userId;
-      const data = insertLabourProfileSchema.parse({ ...req.body, userId });
       
       const existing = await storage.getLabourProfileByUserId(userId);
       if (existing) {
-        return res.status(400).json({ error: 'Profile already exists' });
+        return res.json(existing);
       }
       
+      const data = insertLabourProfileSchema.parse({ ...req.body, userId });
       const profile = await storage.createLabourProfile(data);
       res.json(profile);
     } catch (error) {
@@ -178,13 +211,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/hirer/profile', authMiddleware, async (req: Request, res: Response) => {
     try {
       const userId = (req as any).userId;
-      const data = insertHirerProfileSchema.parse({ ...req.body, userId });
       
       const existing = await storage.getHirerProfileByUserId(userId);
       if (existing) {
-        return res.status(400).json({ error: 'Profile already exists' });
+        return res.json(existing);
       }
       
+      const data = insertHirerProfileSchema.parse({ ...req.body, userId });
       const profile = await storage.createHirerProfile(data);
       res.json(profile);
     } catch (error) {

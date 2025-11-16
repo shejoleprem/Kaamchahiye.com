@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -8,12 +9,16 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import { createJob } from '@/lib/api';
+import { queryClient } from '@/lib/queryClient';
+import type { InsertJob } from '@shared/schema';
 import BottomNav from '@/components/BottomNav';
 
 export default function PostJob() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { user } = useAuth();
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -43,6 +48,25 @@ export default function PostJob() {
     return Object.keys(newErrors).length === 0;
   };
 
+  const createJobMutation = useMutation({
+    mutationFn: (data: InsertJob) => createJob(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/jobs'] });
+      toast({
+        title: 'Job Posted Successfully! ✓',
+        description: 'Workers can now apply to your job.',
+      });
+      setLocation('/hirer/dashboard');
+    },
+    onError: (error: Error) => {
+      toast({
+        title: 'Error',
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -55,18 +79,28 @@ export default function PostJob() {
       return;
     }
 
-    setIsSubmitting(true);
-    
-    // TODO: Replace with actual API call - simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
-    console.log('Post job:', formData);
-    toast({
-      title: 'Job Posted Successfully! ✓',
-      description: 'Workers can now apply to your job.',
-    });
-    setIsSubmitting(false);
-    setLocation('/hirer/dashboard');
+    if (!user?.profileId) {
+      toast({
+        title: 'Error',
+        description: 'User profile not found',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const jobData: InsertJob = {
+      hirerId: user.profileId,
+      title: formData.title,
+      description: formData.description,
+      category: formData.category,
+      location: formData.location,
+      wage: formData.wage,
+      workersNeeded: parseInt(formData.workersNeeded),
+      startDate: formData.startDate,
+      duration: formData.duration || undefined,
+    };
+
+    createJobMutation.mutate(jobData);
   };
 
   const updateField = (field: string, value: string) => {
@@ -235,9 +269,9 @@ export default function PostJob() {
               type="submit"
               size="lg"
               className="w-full text-lg"
-              disabled={isSubmitting}
+              disabled={createJobMutation.isPending}
             >
-              {isSubmitting ? (
+              {createJobMutation.isPending ? (
                 <>
                   <Loader2 className="w-5 h-5 mr-2 animate-spin" />
                   Posting Job...

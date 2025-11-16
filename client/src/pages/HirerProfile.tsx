@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { Building, MapPin, User as UserIcon, LogOut, Edit, Loader2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useLocation } from 'wouter';
+import { updateHirerProfile } from '@/lib/api';
+import { queryClient } from '@/lib/queryClient';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import BottomNav from '@/components/BottomNav';
 
@@ -16,31 +19,50 @@ export default function HirerProfile() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [isEditing, setIsEditing] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   
-  // TODO: Remove mock data
   const [profile, setProfile] = useState({
-    name: user?.name || 'Demo Company',
-    phone: user?.phone || '+91 98765 43210',
-    companyName: 'ABC Construction Co.',
-    location: 'Mumbai, Andheri',
-    contactPerson: 'Rajesh Sharma',
+    name: user?.name || '',
+    phone: user?.phone || '',
+    companyName: '',
+    location: '',
+    contactPerson: '',
   });
 
-  const handleSave = async () => {
-    setIsSaving(true);
-    
-    // TODO: Replace with actual API call - simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    console.log('Save profile:', profile);
-    toast({
-      title: 'Profile Updated! ✓',
-      description: 'Your profile has been saved successfully.',
+  const updateProfileMutation = useMutation({
+    mutationFn: (data: any) => updateHirerProfile(user?.profileId || '', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/hirer'] });
+      toast({
+        title: 'Profile Updated! ✓',
+        description: 'Your profile has been saved successfully.',
+      });
+      setIsEditing(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: 'Error',
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handleSave = () => {
+    if (!user?.profileId) {
+      toast({
+        title: 'Error',
+        description: 'User profile not found',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    updateProfileMutation.mutate({
+      companyName: profile.companyName,
+      location: profile.location,
+      contactPerson: profile.contactPerson,
     });
-    setIsSaving(false);
-    setIsEditing(false);
   };
 
   const handleLogout = () => {
@@ -136,9 +158,9 @@ export default function HirerProfile() {
                   onClick={handleSave}
                   className="flex-1"
                   size="lg"
-                  disabled={isSaving}
+                  disabled={updateProfileMutation.isPending}
                 >
-                  {isSaving ? (
+                  {updateProfileMutation.isPending ? (
                     <>
                       <Loader2 className="w-5 h-5 mr-2 animate-spin" />
                       Saving...
@@ -153,7 +175,7 @@ export default function HirerProfile() {
                   variant="outline"
                   className="flex-1"
                   size="lg"
-                  disabled={isSaving}
+                  disabled={updateProfileMutation.isPending}
                 >
                   Cancel
                 </Button>
